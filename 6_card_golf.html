@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>6-Card Golf</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b3d24;
+            background-image: 
+                radial-gradient(circle at 50% 45%, #16653d 0%, #0d4629 55%, #062817 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            color: #f8fafc;
+            user-select: none;
+        }
+
+        .font-display {
+            font-family: 'Playfair Display', serif;
+        }
+
+        /* Subtle felt grain overlay */
+        .felt-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0.04;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+            z-index: 0;
+        }
+
+        /* Card 3D Flip Container */
+        .card-slot {
+            perspective: 1000px;
+            width: 72px;
+            height: 104px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        @media (min-width: 640px) {
+            .card-slot {
+                width: 88px;
+                height: 126px;
+            }
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.45s cubic-bezier(0.25, 0.8, 0.25, 1);
+            transform-style: preserve-3d;
+            border-radius: 0.6rem;
+        }
+
+        .card-slot.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 0.6rem;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255,255,255,0.2);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 6px;
+        }
+
+        /* Card Back Pattern */
+        .card-back {
+            background: linear-gradient(135deg, #1e3a8a 0%, #172554 100%);
+            border: 3px solid #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .card-back-pattern {
+            width: 100%;
+            height: 100%;
+            border-radius: 4px;
+            border: 1.5px solid rgba(251, 191, 36, 0.45);
+            background-image: 
+                repeating-linear-gradient(45deg, rgba(255,255,255,0.08) 0, rgba(255,255,255,0.08) 2px, transparent 2px, transparent 8px),
+                repeating-linear-gradient(-45deg, rgba(255,255,255,0.08) 0, rgba(255,255,255,0.08) 2px, transparent 2px, transparent 8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Card Front */
+        .card-front {
+            background: #ffffff;
+            color: #1e293b;
+            transform: rotateY(180deg);
+            border: 1px solid #cbd5e1;
+        }
+
+        .card-front.suit-red {
+            color: #dc2626;
+        }
+
+        .card-front.suit-joker {
+            background: linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%);
+            border: 2px solid #f59e0b;
+            color: #7c3aed;
+        }
+
+        .card-front.suit-king {
+            background: linear-gradient(145deg, #ffffff 0%, #f0fdf4 100%);
+            border: 1.5px solid #22c55e;
+        }
+
+        /* Interactive Highlights */
+        .interactive-pile {
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .interactive-pile:hover {
+            transform: translateY(-4px) scale(1.03);
+            box-shadow: 0 0 0 3px #fbbf24, 0 12px 24px rgba(0,0,0,0.45);
+        }
+
+        .interactive-card {
+            cursor: pointer;
+        }
+
+        .interactive-card:hover .card-inner {
+            transform: translateY(-5px) scale(1.03);
+            box-shadow: 0 0 0 3px #38bdf8, 0 10px 20px rgba(0,0,0,0.45);
+        }
+
+        .interactive-card.flipped:hover .card-inner {
+            transform: rotateY(180deg) translateY(-5px) scale(1.03);
+        }
+
+        .pulse-glow {
+            animation: pulseGlow 1.8s infinite ease-in-out;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.7), 0 8px 18px rgba(0,0,0,0.4); }
+            50% { box-shadow: 0 0 0 5px rgba(251, 191, 36, 1), 0 10px 24px rgba(251,191,36,0.35); }
+        }
+
+        .drawn-card-float {
+            animation: floatIn 0.25s ease-out;
+        }
+
+        @keyframes floatIn {
+            from { opacity: 0; transform: scale(0.85) translateY(-10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        /* Matched Column Cancellation Highlight */
+        .card-slot.matched-col .card-front {
+            border: 2px solid #34d399;
+            box-shadow: 0 0 12px rgba(52, 211, 153, 0.6), inset 0 0 0 1px rgba(251, 191, 36, 0.5);
+            background: linear-gradient(145deg, #ecfdf5 0%, #d1fae5 100%);
+        }
+
+        .match-badge {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: #ffffff;
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            padding: 2px 6px;
+            border-radius: 9999px;
+            border: 1.5px solid #fde68a;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+            z-index: 15;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        /* Custom scrollbar for scorecard */
+        .score-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .score-scroll::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.2);
+            border-radius: 4px;
+        }
+        .score-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.25);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="relative min-h-screen flex flex-col">
+    <div class="felt-overlay"></div>
+
+    <!-- Header & Top Bar -->
+    <header class="relative z-20 flex items-start justify-between px-4 pt-3 pb-2 gap-3">
+        <!-- Title & Rules Button -->
+        <div class="flex flex-col gap-1">
+            <div class="flex items-center gap-2.5">
+                <span class="text-2xl sm:text-3xl">⛳</span>
+                <h1 class="font-display text-2xl sm:text-3xl font-extrabold tracking-wide text-amber-300 drop-shadow-md">
+                    6-Card Golf
+                </h1>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="btnRules" class="text-xs font-medium bg-black/35 hover:bg-black/55 border border-white/15 px-2.5 py-1 rounded-full transition">
+                    📖 Scoring & Rules
+                </button>
+                <button id="btnNewGame" class="text-xs font-medium bg-black/35 hover:bg-black/55 border border-white/15 px-2.5 py-1 rounded-full transition">
+                    ↻ Restart
+                </button>
+            </div>
+        </div>
+
+        <!-- Persistent Scorekeeper (Top Right Corner) -->
+        <div class="bg-slate-950/80 backdrop-blur-md border border-amber-400/30 rounded-xl shadow-2xl w-52 sm:w-60 overflow-hidden">
+            <div class="flex items-center justify-between px-3 py-2 bg-gradient-to-r from-amber-500/20 to-emerald-500/10 border-b border-white/10">
+                <div class="text-xs font-bold uppercase tracking-wider text-amber-300">
+                    Round <span id="sbRound">1</span> / 9
+                </div>
+                <button id="btnToggleScoreboard" class="text-[11px] font-semibold text-slate-300 hover:text-white bg-white/10 hover:bg-white/20 px-2 py-0.5 rounded transition">
+                    Hide
+                </button>
+            </div>
+            
+            <!-- Totals Row -->
+            <div class="grid grid-cols-2 divide-x divide-white/10 bg-black/30 text-center py-1.5">
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-sky-300 font-semibold">You</div>
+                    <div id="sbTotalPlayer" class="text-lg font-extrabold text-white leading-tight">0</div>
+                </div>
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-rose-300 font-semibold">AI Bot</div>
+                    <div id="sbTotalAI" class="text-lg font-extrabold text-white leading-tight">0</div>
+                </div>
+            </div>
+
+            <!-- Collapsible Round-by-Round Table -->
+            <div id="sbBody" class="score-scroll max-h-40 overflow-y-auto px-2 py-1.5 border-t border-white/10">
+                <table class="w-full text-xs text-center border-collapse">
+                    <thead>
+                        <tr class="text-slate-400 border-b border-white/10">
+                            <th class="py-1 font-semibold text-left pl-1">Hole</th>
+                            <th class="py-1 font-semibold text-sky-300">You</th>
+                            <th class="py-1 font-semibold text-rose-300">Bot</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sbRows" class="divide-y divide-white/5">
+                        <!-- Generated via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Game Table -->
+    <main class="relative z-10 flex-1 flex flex-col items-center justify-between px-3 pb-5 max-w-4xl w-full mx-auto gap-3">
+        
+        <!-- Turn / Status Banner -->
+        <div id="statusBanner" class="w-full max-w-xl bg-black/45 backdrop-blur-sm border border-white/15 rounded-full px-4 py-2 text-center shadow-lg">
+            <span id="statusText" class="text-sm sm:text-base font-semibold text-amber-200">
+                Welcome! Starting Round 1...
+            </span>
+        </div>
+
+        <!-- AI Opponent Area -->
+        <section class="w-full flex flex-col items-center gap-2">
+            <div class="flex items-center gap-3">
+                <div class="flex items-center gap-1.5 bg-rose-950/70 border border-rose-400/30 px-3 py-1 rounded-full">
+                    <span class="text-sm">🤖</span>
+                    <span class="text-xs sm:text-sm font-bold text-rose-200">AI Bot</span>
+                    <span id="aiTurnBadge" class="hidden ml-1 w-2 h-2 rounded-full bg-rose-400 animate-ping"></span>
+                </div>
+                <div class="text-xs bg-black/35 px-2.5 py-1 rounded-full text-slate-300 border border-white/10">
+                    Visible: <span id="aiVisibleScore" class="font-bold text-white">0</span> pts
+                </div>
+            </div>
+            <div id="aiGrid" class="grid grid-cols-3 gap-2.5 sm:gap-3.5 p-2 rounded-2xl bg-black/20 border border-white/10">
+                <!-- AI 6 cards -->
+            </div>
+        </section>
+
+        <!-- Center Area: Draw Pile, Drawn Card Slot, Discard Pile -->
+        <section class="flex items-center justify-center gap-5 sm:gap-9 py-2 px-4 rounded-3xl bg-black/25 border border-white/10 shadow-inner">
+            <!-- Draw Pile -->
+            <div class="flex flex-col items-center gap-1.5">
+                <div id="drawPile" class="card-slot relative rounded-[0.6rem]">
+                    <div class="card-face card-back w-full h-full">
+                        <div class="card-back-pattern">
+                            <span class="text-amber-300/80 font-display font-bold text-lg">G</span>
+                        </div>
+                    </div>
+                    <span id="deckCount" class="absolute -bottom-2 -right-2 bg-slate-900 text-amber-300 border border-amber-400/50 text-[10px] font-bold px-1.5 py-0.5 rounded-full shadow">
+                        41
+                    </span>
+                </div>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Draw Pile</span>
+            </div>
+
+            <!-- Active Drawn Card Staging Area -->
+            <div id="drawnArea" class="flex flex-col items-center gap-1.5 min-w-[82px] sm:min-w-[96px]">
+                <div id="drawnSlot" class="card-slot rounded-[0.6rem] border-2 border-dashed border-white/25 flex items-center justify-center bg-black/20">
+                    <span class="text-[10px] text-white/35 text-center px-1 font-medium leading-tight">Active Card</span>
+                </div>
+                <span id="drawnLabel" class="text-[11px] font-semibold uppercase tracking-wider text-amber-300/80">&nbsp;</span>
+            </div>
+
+            <!-- Discard Pile -->
+            <div class="flex flex-col items-center gap-1.5">
+                <div id="discardPile" class="card-slot rounded-[0.6rem]">
+                    <!-- Top discard card rendered here -->
+                </div>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Discard</span>
+            </div>
+        </section>
+
+        <!-- Human Player Area -->
+        <section class="w-full flex flex-col items-center gap-2">
+            <div class="flex items-center gap-3">
+                <div class="flex items-center gap-1.5 bg-sky-950/70 border border-sky-400/30 px-3 py-1 rounded-full">
+                    <span class="text-sm">🧑</span>
+                    <span class="text-xs sm:text-sm font-bold text-sky-200">You</span>
+                    <span id="playerTurnBadge" class="hidden ml-1 w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+                </div>
+                <div class="text-xs bg-black/35 px-2.5 py-1 rounded-full text-slate-300 border border-white/10">
+                    Visible: <span id="playerVisibleScore" class="font-bold text-white">0</span> pts
+                </div>
+            </div>
+            <div id="playerGrid" class="grid grid-cols-3 gap-2.5 sm:gap-3.5 p-2 rounded-2xl bg-black/20 border border-white/10">
+                <!-- Player 6 cards -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Round End / Game Over Modal -->
+    <div id="modalOverlay" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-amber-400/40 rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center">
+            <div id="modalIcon" class="text-4xl mb-2">🏁</div>
+            <h2 id="modalTitle" class="font-display text-2xl font-bold text-amber-300 mb-1">Round Complete!</h2>
+            <p id="modalSubtitle" class="text-sm text-slate-300 mb-4"></p>
+            
+            <div class="grid grid-cols-2 gap-3 mb-5">
+                <div class="bg-sky-950/60 border border-sky-500/30 rounded-xl p-3">
+                    <div class="text-xs uppercase text-sky-300 font-semibold">You</div>
+                    <div id="modalPlayerRound" class="text-2xl font-extrabold text-white mt-0.5">0</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Total: <span id="modalPlayerTotal" class="text-white font-semibold">0</span></div>
+                </div>
+                <div class="bg-rose-950/60 border border-rose-500/30 rounded-xl p-3">
+                    <div class="text-xs uppercase text-rose-300 font-semibold">AI Bot</div>
+                    <div id="modalAIRound" class="text-2xl font-extrabold text-white mt-0.5">0</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Total: <span id="modalAITotal" class="text-white font-semibold">0</span></div>
+                </div>
+            </div>
+
+            <button id="modalActionBtn" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-sm shadow-lg transition transform active:scale-95">
+                Start Next Round
+            </button>
+        </div>
+    </div>
+
+    <!-- Rules Modal -->
+    <div id="rulesModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-white/20 rounded-2xl shadow-2xl max-w-md w-full p-6 text-left">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="font-display text-xl font-bold text-amber-300">Scoring & Rules</h2>
+                <button id="btnCloseRules" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+            </div>
+            <div class="space-y-3 text-sm text-slate-200">
+                <p><strong class="text-white">Goal:</strong> Finish 9 rounds with the <strong class="text-emerald-400">lowest total score</strong>. All 6 cards start face down with no peeking.</p>
+                <div class="bg-emerald-950/60 border border-emerald-400/35 rounded-xl p-2.5 text-xs text-emerald-100">
+                    <strong class="text-emerald-300">✨ Column Matching Twist:</strong> If two <strong>face-up</strong> cards in the same column share the exact same rank (e.g. a 5 on a 5, two Jacks, two Kings, or even two Jokers), they cancel out and equal <strong class="text-amber-300">0 points</strong> for that entire column!
+                </div>
+                <div class="bg-black/40 rounded-xl p-3 border border-white/10">
+                    <div class="text-xs font-bold uppercase text-amber-300 mb-1.5">Card Values</div>
+                    <ul class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                        <li><span class="font-bold text-purple-300">Joker:</span> -2 pts</li>
+                        <li><span class="font-bold text-emerald-400">King (K):</span> 0 pts</li>
+                        <li><span class="font-bold text-white">Ace (A):</span> 1 pt</li>
+                        <li><span class="font-bold text-white">2 – 10:</span> Face value</li>
+                        <li><span class="font-bold text-white">Jack (J):</span> 10 pts</li>
+                        <li><span class="font-bold text-white">Queen (Q):</span> 10 pts</li>
+                    </ul>
+                </div>
+                <p><strong class="text-white">On Your Turn:</strong> Click either the <strong>Draw Pile</strong> or <strong>Discard Pile</strong>.</p>
+                <ul class="list-disc pl-5 text-xs text-slate-300 space-y-1">
+                    <li>If you <strong>Draw</strong>, click one of your 6 cards to swap it, OR click the <strong>Discard Pile</strong> to discard it and then flip one of your face-down cards.</li>
+                    <li>If you take from <strong>Discard</strong>, you must swap it with one of your 6 cards.</li>
+                    <li>When one player has all 6 cards face-up, the opponent gets <strong>one final turn</strong>.</li>
+                    <li>In Rounds 2–9, the player with the <strong>higher</strong> cumulative score starts the round.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           6-Card Golf Game Engine
+           ========================================================= */
+        const TOTAL_ROUNDS = 9;
+        const SUITS = [
+            { symbol: '♠', name: 'spades', isRed: false },
+            { symbol: '♥', name: 'hearts', isRed: true },
+            { symbol: '♦', name: 'diamonds', isRed: true },
+            { symbol: '♣', name: 'clubs', isRed: false }
+        ];
+        const RANKS = [
+            { label: 'A', value: 1 },
+            { label: '2', value: 2 },
+            { label: '3', value: 3 },
+            { label: '4', value: 4 },
+            { label: '5', value: 5 },
+            { label: '6', value: 6 },
+            { label: '7', value: 7 },
+            { label: '8', value: 8 },
+            { label: '9', value: 9 },
+            { label: '10', value: 10 },
+            { label: 'J', value: 10 },
+            { label: 'Q', value: 10 },
+            { label: 'K', value: 0 }
+        ];
+
+        // Game State
+        let state = {
+            round: 1,
+            scores: [], // Array of { player, ai }
+            totalPlayer: 0,
+            totalAI: 0,
+            deck: [],
+            discard: [],
+            playerCards: [], // 6 objects: { card, faceUp }
+            aiCards: [],     // 6 objects: { card, faceUp }
+            turn: 'player',  // 'player' | 'ai'
+            phase: 'idle',   // 'choose_source' | 'drawn_action' | 'discard_action' | 'must_flip' | 'ai_thinking' | 'round_over' | 'game_over'
+            activeCard: null,
+            activeSource: null, // 'draw' | 'discard'
+            finalTurnTriggeredBy: null, // 'player' | 'ai' | null
+            isFinalTurn: false,
+            aiTimeout: null
+        };
+
+        // DOM Elements
+        const el = {
+            sbRound: document.getElementById('sbRound'),
+            sbTotalPlayer: document.getElementById('sbTotalPlayer'),
+            sbTotalAI: document.getElementById('sbTotalAI'),
+            sbRows: document.getElementById('sbRows'),
+            sbBody: document.getElementById('sbBody'),
+            btnToggleScoreboard: document.getElementById('btnToggleScoreboard'),
+            statusText: document.getElementById('statusText'),
+            aiGrid: document.getElementById('aiGrid'),
+            playerGrid: document.getElementById('playerGrid'),
+            aiVisibleScore: document.getElementById('aiVisibleScore'),
+            playerVisibleScore: document.getElementById('playerVisibleScore'),
+            aiTurnBadge: document.getElementById('aiTurnBadge'),
+            playerTurnBadge: document.getElementById('playerTurnBadge'),
+            drawPile: document.getElementById('drawPile'),
+            discardPile: document.getElementById('discardPile'),
+            deckCount: document.getElementById('deckCount'),
+            drawnSlot: document.getElementById('drawnSlot'),
+            drawnLabel: document.getElementById('drawnLabel'),
+            modalOverlay: document.getElementById('modalOverlay'),
+            modalIcon: document.getElementById('modalIcon'),
+            modalTitle: document.getElementById('modalTitle'),
+            modalSubtitle: document.getElementById('modalSubtitle'),
+            modalPlayerRound: document.getElementById('modalPlayerRound'),
+            modalAIRound: document.getElementById('modalAIRound'),
+            modalPlayerTotal: document.getElementById('modalPlayerTotal'),
+            modalAITotal: document.getElementById('modalAITotal'),
+            modalActionBtn: document.getElementById('modalActionBtn'),
+            rulesModal: document.getElementById('rulesModal'),
+            btnRules: document.getElementById('btnRules'),
+            btnCloseRules: document.getElementById('btnCloseRules'),
+            btnNewGame: document.getElementById('btnNewGame')
+        };
+
+        /* ----- Deck Helpers ----- */
+        function createDeck() {
+            const deck = [];
+            for (const suit of SUITS) {
+                for (const rank of RANKS) {
+                    deck.push({
+                        label: rank.label,
+                        value: rank.value,
+                        suit: suit.symbol,
+                        isRed: suit.isRed,
+                        isJoker: false,
+                        isKing: rank.label === 'K'
+                    });
+                }
+            }
+            // Add 2 Jokers (-2 pts each)
+            for (let i = 0; i < 2; i++) {
+                deck.push({
+                    label: 'JKR',
+                    value: -2,
+                    suit: '★',
+                    isRed: false,
+                    isJoker: true,
+                    isKing: false
+                });
+            }
+            return shuffle(deck);
+        }
+
+        function shuffle(arr) {
+            const a = [...arr];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        function drawFromDeck() {
+            if (state.deck.length === 0) {
+                // Reshuffle discard pile except top card
+                if (state.discard.length > 1) {
+                    const top = state.discard.pop();
+        function renderCardElement(slotObj, isPlayer, index, isMatchedCol = false) {
+            const div = document.createElement('div');
+            div.className = `card-slot relative ${slotObj.faceUp ? 'flipped' : ''} ${isMatchedCol ? 'matched-col' : ''}`;
+            div.innerHTML = `<div class="card-inner">${getCardBackHTML()}${getCardFrontHTML(slotObj.card)}</div>`;
+
+            // Show a crisp badge on the bottom card (or both) of a matched column
+            if (isMatchedCol) {
+                const badge = document.createElement('span');
+                badge.className = 'match-badge';
+                badge.textContent = index < 3 ? 'MATCH' : '= 0 PTS';
+                div.appendChild(badge);
+            }
+
+            if (isPlayer) {
+                const canSwap = state.turn === 'player' && (state.phase === 'drawn_action' || state.phase === 'discard_action');
+                const canFlip = state.turn === 'player' && state.phase === 'must_flip' && !slotObj.faceUp;
+                if (canSwap || canFlip) {
+                    div.classList.add('interactive-card');
+                    div.addEventListener('click', () => handlePlayerCardClick(index));
+                }
+            }
+            return div;
+        }
+
+        /* ----- UI Rendering ----- */
+        function setStatus(msg) {
+            el.statusText.textContent = msg;
+        }
+
+        function isColumnMatched(cards, col, onlyFaceUp = true) {
+            const top = cards[col];
+            const bottom = cards[col + 3];
+            if (!top || !bottom) return false;
+            if (onlyFaceUp && (!top.faceUp || !bottom.faceUp)) return false;
+            return top.card.label === bottom.card.label;
+        }
+
+        function getMatchedIndices(cards, onlyFaceUp = true) {
+            const matched = new Set();
+            for (let col = 0; col < 3; col++) {
+                if (isColumnMatched(cards, col, onlyFaceUp)) {
+                    matched.add(col);
+                    matched.add(col + 3);
+                }
+            }
+            return matched;
+        }
+
+        function calcVisibleScore(cards) {
+            let total = 0;
+            for (let col = 0; col < 3; col++) {
+                const top = cards[col];
+                const bottom = cards[col + 3];
+                if (top.faceUp && bottom.faceUp && top.card.label === bottom.card.label) {
+                    total += 0; // Matched column cancels out to 0!
+                } else {
+                    if (top.faceUp) total += top.card.value;
+                    if (bottom.faceUp) total += bottom.card.value;
+                }
+            }
+            return total;
+        }
+
+        function calcFullScore(cards) {
+            let total = 0;
+            for (let col = 0; col < 3; col++) {
+                const top = cards[col];
+                const bottom = cards[col + 3];
+                if (top.card.label === bottom.card.label) {
+                    total += 0; // Matched column cancels out to 0!
+                } else {
+                    total += top.card.value + bottom.card.value;
+                }
+            }
+            return total;
+        }
+
+        function renderScoreboard() {
+            el.sbRound.textContent = Math.min(state.round, TOTAL_ROUNDS);
+            el.sbTotalPlayer.textContent = state.totalPlayer;
+            el.sbTotalAI.textContent = state.totalAI;
+
+            el.sbRows.innerHTML = '';
+            for (let r = 1; r <= TOTAL_ROUNDS; r++) {
+                const rec = state.scores[r - 1];
+                const tr = document.createElement('tr');
+                if (r === state.round && state.phase !== 'game_over') {
+                    tr.className = 'bg-amber-400/15 font-semibold';
+                }
+                tr.innerHTML = `
+                    <td class="py-1 text-left pl-1 text-slate-300">R${r}</td>
+                    <td class="py-1 ${rec ? 'text-white font-semibold' : 'text-slate-600'}">${rec ? rec.player : '—'}</td>
+                    <td class="py-1 ${rec ? 'text-white font-semibold' : 'text-slate-600'}">${rec ? rec.ai : '—'}</td>
+                `;
+                el.sbRows.appendChild(tr);
+            }
+        }
+
+        function render() {
+            // Turn badges
+            el.playerTurnBadge.classList.toggle('hidden', state.turn !== 'player' || state.phase === 'round_over' || state.phase === 'game_over');
+            el.aiTurnBadge.classList.toggle('hidden', state.turn !== 'ai' || state.phase === 'round_over' || state.phase === 'game_over');
+
+            // Grids
+            const aiMatched = getMatchedIndices(state.aiCards, true);
+            el.aiGrid.innerHTML = '';
+            state.aiCards.forEach((slot, idx) => {
+                el.aiGrid.appendChild(renderCardElement(slot, false, idx, aiMatched.has(idx)));
+            });
+
+            const playerMatched = getMatchedIndices(state.playerCards, true);
+            el.playerGrid.innerHTML = '';
+            state.playerCards.forEach((slot, idx) => {
+                el.playerGrid.appendChild(renderCardElement(slot, true, idx, playerMatched.has(idx)));
+            });
+
+            // Visible scores
+            el.aiVisibleScore.textContent = calcVisibleScore(state.aiCards);
+            el.playerVisibleScore.textContent = calcVisibleScore(state.playerCards);
+
+            // Deck count & interactivity
+            el.deckCount.textContent = state.deck.length;
+            const canPickSource = state.turn === 'player' && state.phase === 'choose_source';
+            const canDiscardDrawn = state.turn === 'player' && state.phase === 'drawn_action';
+
+            el.drawPile.className = `card-slot relative rounded-[0.6rem] ${canPickSource ? 'interactive-pile pulse-glow' : ''}`;
+            
+            // Discard Pile
+            const topDiscard = state.discard[state.discard.length - 1];
+            el.discardPile.className = `card-slot rounded-[0.6rem] ${canPickSource || canDiscardDrawn ? 'interactive-pile pulse-glow' : ''}`;
+            if (topDiscard) {
+                el.discardPile.innerHTML = `<div class="card-inner" style="transform: rotateY(180deg);">${getCardFrontHTML(topDiscard)}</div>`;
+            } else {
+                el.discardPile.innerHTML = `<div class="w-full h-full border-2 border-dashed border-white/25 rounded-[0.6rem]"></div>`;
+            }
+
+            // Active Drawn Card Slot
+            if (state.activeCard) {
+                el.drawnSlot.className = 'card-slot rounded-[0.6rem] drawn-card-float shadow-xl ring-2 ring-amber-400';
+                el.drawnSlot.innerHTML = `<div class="card-inner" style="transform: rotateY(180deg);">${getCardFrontHTML(state.activeCard)}</div>`;
+                el.drawnLabel.textContent = state.activeSource === 'draw' ? 'Drawn Card' : 'From Discard';
+            } else {
+                el.drawnSlot.className = 'card-slot rounded-[0.6rem] border-2 border-dashed border-white/25 flex items-center justify-center bg-black/20';
+                el.drawnSlot.innerHTML = `<span class="text-[10px] text-white/35 text-center px-1 font-medium leading-tight">Active Card</span>`;
+                el.drawnLabel.innerHTML = '&nbsp;';
+            }
+
+            renderScoreboard();
+        }
+
+        /* ----- Game Lifecycle ----- */
+        function initNewGame() {
+            if (state.aiTimeout) clearTimeout(state.aiTimeout);
+            state.round = 1;
+            state.scores = [];
+            state.totalPlayer = 0;
+            state.totalAI = 0;
+            el.modalOverlay.classList.add('hidden');
+            startRound();
+        }
+
+        function startRound() {
+            if (state.aiTimeout) clearTimeout(state.aiTimeout);
+            state.deck = createDeck();
+            state.discard = [state.deck.pop()];
+            state.playerCards = [];
+            state.aiCards = [];
+            for (let i = 0; i < 6; i++) {
+                state.playerCards.push({ card: state.deck.pop(), faceUp: false });
+                state.aiCards.push({ card: state.deck.pop(), faceUp: false });
+            }
+            state.activeCard = null;
+            state.activeSource = null;
+            state.finalTurnTriggeredBy = null;
+            state.isFinalTurn = false;
+
+            // Starting Player Rule:
+            // Round 1: random (or player). Rounds 2-9: player with HIGHER cumulative score starts.
+            if (state.round === 1) {
+                state.turn = 'player';
+            } else {
+                if (state.totalPlayer > state.totalAI) {
+                    state.turn = 'player';
+                } else if (state.totalAI > state.totalPlayer) {
+                    state.turn = 'ai';
+                } else {
+                    state.turn = Math.random() < 0.5 ? 'player' : 'ai';
+                }
+            }
+
+            if (state.turn === 'player') {
+                state.phase = 'choose_source';
+                setStatus(`Round ${state.round}: Your turn! Click the Draw Pile or Discard Pile.`);
+            } else {
+                state.phase = 'ai_thinking';
+                setStatus(`Round ${state.round}: AI Bot starts (higher score). Thinking...`);
+                scheduleAI(900);
+            }
+            render();
+        }
+
+        function allFaceUp(cards) {
+            return cards.every(s => s.faceUp);
+        }
+
+        function endTurn(who) {
+            state.activeCard = null;
+            state.activeSource = null;
+
+            const currentCards = who === 'player' ? state.playerCards : state.aiCards;
+            if (!state.finalTurnTriggeredBy && allFaceUp(currentCards)) {
+                state.finalTurnTriggeredBy = who;
+                state.isFinalTurn = true;
+                const next = who === 'player' ? 'ai' : 'player';
+                state.turn = next;
+                setStatus(who === 'player'
+                    ? 'You flipped all 6 cards! AI Bot gets one final turn.'
+                    : 'AI Bot flipped all 6 cards! You get one final turn.');
+                if (next === 'ai') {
+                    state.phase = 'ai_thinking';
+                    scheduleAI(1000);
+                } else {
+                    state.phase = 'choose_source';
+                }
+                render();
+                return;
+            }
+
+            if (state.isFinalTurn) {
+                finishRound();
+                return;
+            }
+
+            // Normal turn switch
+            state.turn = who === 'player' ? 'ai' : 'player';
+            if (state.turn === 'ai') {
+                state.phase = 'ai_thinking';
+                setStatus("AI Bot's turn...");
+                scheduleAI(850);
+            } else {
+                state.phase = 'choose_source';
+                setStatus('Your turn! Click the Draw Pile or Discard Pile.');
+            }
+            render();
+        }
+
+        function finishRound() {
+            // Flip all remaining face-down cards
+            state.playerCards.forEach(s => s.faceUp = true);
+            state.aiCards.forEach(s => s.faceUp = true);
+
+            const pRound = calcFullScore(state.playerCards);
+            const aRound = calcFullScore(state.aiCards);
+            state.scores.push({ player: pRound, ai: aRound });
+            state.totalPlayer += pRound;
+            state.totalAI += aRound;
+
+            const isGameOver = state.round >= TOTAL_ROUNDS;
+            state.phase = isGameOver ? 'game_over' : 'round_over';
+            render();
+
+            setTimeout(() => {
+                el.modalPlayerRound.textContent = pRound;
+                el.modalAIRound.textContent = aRound;
+                el.modalPlayerTotal.textContent = state.totalPlayer;
+                el.modalAITotal.textContent = state.totalAI;
+
+                if (isGameOver) {
+                    if (state.totalPlayer < state.totalAI) {
+                        el.modalIcon.textContent = '🏆';
+                        el.modalTitle.textContent = 'You Win!';
+                        el.modalSubtitle.textContent = `Great game! You beat AI Bot by ${state.totalAI - state.totalPlayer} points.`;
+                    } else if (state.totalAI < state.totalPlayer) {
+                        el.modalIcon.textContent = '🤖';
+                        el.modalTitle.textContent = 'AI Bot Wins';
+                        el.modalSubtitle.textContent = `Close match! AI Bot won by ${state.totalPlayer - state.totalAI} points.`;
+                    } else {
+                        el.modalIcon.textContent = '🤝';
+                        el.modalTitle.textContent = "It's a Tie!";
+                        el.modalSubtitle.textContent = `After 9 rounds, both players finished at ${state.totalPlayer} points.`;
+                    }
+                    el.modalActionBtn.textContent = 'Play Again';
+                } else {
+                    el.modalIcon.textContent = '⛳';
+                    el.modalTitle.textContent = `Round ${state.round} Complete`;
+                    const nextStarter = state.totalPlayer > state.totalAI
+                        ? 'You start next round (higher score).'
+                        : state.totalAI > state.totalPlayer
+                        ? 'AI Bot starts next round (higher score).'
+                        : 'Scores tied! Random starter next round.';
+                    el.modalSubtitle.textContent = nextStarter;
+                    el.modalActionBtn.textContent = `Start Round ${state.round + 1}`;
+                }
+                el.modalOverlay.classList.remove('hidden');
+            }, 700);
+        }
+
+        /* ----- Player Interactions ----- */
+        el.drawPile.addEventListener('click', () => {
+            if (state.turn !== 'player' || state.phase !== 'choose_source') return;
+            state.activeCard = drawFromDeck();
+            state.activeSource = 'draw';
+            state.phase = 'drawn_action';
+            setStatus(`You drew ${state.activeCard.label}${state.activeCard.suit} (${state.activeCard.value} pts). Swap with a card or click Discard.`);
+            render();
+        });
+
+        el.discardPile.addEventListener('click', () => {
+            if (state.turn !== 'player') return;
+            if (state.phase === 'choose_source') {
+                if (state.discard.length === 0) return;
+                state.activeCard = state.discard.pop();
+                state.activeSource = 'discard';
+                state.phase = 'discard_action';
+                setStatus(`Picked ${state.activeCard.label}${state.activeCard.suit}. Click one of your 6 cards to swap it.`);
+                render();
+            } else if (state.phase === 'drawn_action') {
+                // Discard the drawn card
+                state.discard.push(state.activeCard);
+                state.activeCard = null;
+                state.activeSource = null;
+
+                const hasFaceDown = state.playerCards.some(s => !s.faceUp);
+                if (hasFaceDown) {
+                    state.phase = 'must_flip';
+                    setStatus('Card discarded! Now click one of your face-down cards to flip it.');
+                    render();
+                } else {
+                    endTurn('player');
+                }
+            }
+        });
+
+        function handlePlayerCardClick(index) {
+            if (state.turn !== 'player') return;
+            const slot = state.playerCards[index];
+
+            if (state.phase === 'drawn_action' || state.phase === 'discard_action') {
+                // Swap activeCard into slot, old card to discard face-up
+                const replaced = slot.card;
+                slot.card = state.activeCard;
+                slot.faceUp = true;
+                state.discard.push(replaced);
+                setStatus(`Swapped in ${slot.card.label}${slot.card.suit} (discarded ${replaced.label}${replaced.suit}).`);
+                endTurn('player');
+            } else if (state.phase === 'must_flip' && !slot.faceUp) {
+                slot.faceUp = true;
+                setStatus(`Flipped ${slot.card.label}${slot.card.suit} (${slot.card.value} pts).`);
+                endTurn('player');
+            }
+        }
+
+        /* ----- AI Opponent Logic ----- */
+        function scheduleAI(delay) {
+            if (state.aiTimeout) clearTimeout(state.aiTimeout);
+            state.aiTimeout = setTimeout(runAITurn, delay);
+        }
+
+        function findHighestFaceUpIndex(cards) {
+            const matched = getMatchedIndices(cards, true);
+            let maxIdx = -1;
+            let maxVal = -Infinity;
+            cards.forEach((s, i) => {
+                // Never break an already matched column when looking for high cards to replace
+                if (s.faceUp && !matched.has(i) && s.card.value > maxVal) {
+                    maxVal = s.card.value;
+                    maxIdx = i;
+                }
+            });
+            return { idx: maxIdx, val: maxVal };
+        }
+
+        function findColumnMatchTarget(cards, card) {
+            if (!card) return -1;
+            const matched = getMatchedIndices(cards, true);
+            let bestTarget = -1;
+            let bestSavings = -1;
+
+            for (let col = 0; col < 3; col++) {
+                const topIdx = col;
+                const botIdx = col + 3;
+                if (matched.has(topIdx)) continue; // Already matched
+
+                const top = cards[topIdx];
+                const bot = cards[botIdx];
+
+                // If one card in the column matches the incoming card, consider replacing the OTHER slot
+                if (top.faceUp && top.card.label === card.label) {
+                    // Only cancel positive cards (don't cancel a Joker -2 into 0!)
+                    if (top.card.value > 0) {
+                        const savings = top.card.value + (bot.faceUp ? bot.card.value : 4);
+                        if (savings > bestSavings) {
+                            bestSavings = savings;
+                            bestTarget = botIdx;
+                        }
+                    }
+                } else if (bot.faceUp && bot.card.label === card.label) {
+                    if (bot.card.value > 0) {
+                        const savings = bot.card.value + (top.faceUp ? top.card.value : 4);
+                        if (savings > bestSavings) {
+                            bestSavings = savings;
+                            bestTarget = topIdx;
+                        }
+                    }
+                }
+            }
+            return bestTarget;
+        }
+
+        function findFirstFaceDownIndex(cards) {
+            return cards.findIndex(s => !s.faceUp);
+        }
+
+        function runAITurn() {
+            if (state.turn !== 'ai' || state.phase !== 'ai_thinking') return;
+
+            const topDiscard = state.discard[state.discard.length - 1];
+            const highest = findHighestFaceUpIndex(state.aiCards);
+            const faceDownIdx = findFirstFaceDownIndex(state.aiCards);
+            const discardMatchTarget = findColumnMatchTarget(state.aiCards, topDiscard);
+
+            // Evaluate discard: take if it creates a column match, is very good (<= 3), or beats a high unmatched card
+            const discardIsGood = topDiscard && (
+                discardMatchTarget !== -1 ||
+                topDiscard.value <= 3 ||
+                (highest.idx !== -1 && topDiscard.value <= highest.val - 4)
+            );
+
+            if (discardIsGood && (discardMatchTarget !== -1 || highest.idx !== -1 || faceDownIdx !== -1)) {
+                state.activeCard = state.discard.pop();
+                state.activeSource = 'discard';
+                setStatus(`AI Bot takes ${state.activeCard.label}${state.activeCard.suit} from discard...`);
+                render();
+
+                state.aiTimeout = setTimeout(() => {
+                    let targetIdx = -1;
+                    if (discardMatchTarget !== -1) {
+                        targetIdx = discardMatchTarget;
+                    } else if (highest.idx !== -1 && highest.val > state.activeCard.value && (highest.val >= 6 || faceDownIdx === -1)) {
+                        targetIdx = highest.idx;
+                    } else if (faceDownIdx !== -1) {
+                        targetIdx = faceDownIdx;
+                    } else {
+                        targetIdx = highest.idx;
+                    }
+
+                    const replaced = state.aiCards[targetIdx].card;
+                    state.aiCards[targetIdx].card = state.activeCard;
+                    state.aiCards[targetIdx].faceUp = true;
+                    state.discard.push(replaced);
+                    setStatus(discardMatchTarget !== -1
+                        ? `AI Bot matched ${state.activeCard.label}s to cancel a column to 0!`
+                        : `AI Bot swapped in ${state.activeCard.label}${state.activeCard.suit}.`);
+                    endTurn('ai');
+                }, 900);
+            } else {
+                // Draw from deck
+                state.activeCard = drawFromDeck();
+                state.activeSource = 'draw';
+                setStatus('AI Bot draws a card from the deck...');
+                render();
+
+                state.aiTimeout = setTimeout(() => {
+                    const card = state.activeCard;
+                    const drawMatchTarget = findColumnMatchTarget(state.aiCards, card);
+                    const wantSwapHigh = highest.idx !== -1 && card.value < highest.val && (card.value <= 5 || faceDownIdx === -1);
+                    const wantSwapDown = faceDownIdx !== -1 && card.value <= 4;
+
+                    if (drawMatchTarget !== -1 || wantSwapHigh || wantSwapDown) {
+                        const targetIdx = drawMatchTarget !== -1
+                            ? drawMatchTarget
+                            : (wantSwapHigh && (highest.val >= 7 || faceDownIdx === -1)) ? highest.idx : faceDownIdx;
+                        const replaced = state.aiCards[targetIdx].card;
+                        state.aiCards[targetIdx].card = card;
+                        state.aiCards[targetIdx].faceUp = true;
+                        state.discard.push(replaced);
+                        setStatus(drawMatchTarget !== -1
+                            ? `AI Bot matched ${card.label}s to cancel a column to 0!`
+                            : `AI Bot kept the drawn card and discarded ${replaced.label}${replaced.suit}.`);
+                        endTurn('ai');
+                    } else {
+                        // Discard drawn card and flip a face-down card
+                        state.discard.push(card);
+                        state.activeCard = null;
+                        state.activeSource = null;
+                        if (faceDownIdx !== -1) {
+                            state.aiCards[faceDownIdx].faceUp = true;
+                            const flipped = state.aiCards[faceDownIdx].card;
+                            setStatus(`AI Bot discarded ${card.label}${card.suit} and flipped ${flipped.label}${flipped.suit}.`);
+                        } else {
+                            setStatus(`AI Bot discarded ${card.label}${card.suit}.`);
+                        }
+                        endTurn('ai');
+                    }
+                }, 950);
+            }
+        }
+
+        /* ----- Controls ----- */
+        el.modalActionBtn.addEventListener('click', () => {
+            el.modalOverlay.classList.add('hidden');
+            if (state.phase === 'game_over') {
+                initNewGame();
+            } else {
+                state.round++;
+                startRound();
+            }
+        });
+
+        el.btnToggleScoreboard.addEventListener('click', () => {
+            const hidden = el.sbBody.classList.toggle('hidden');
+            el.btnToggleScoreboard.textContent = hidden ? 'Show' : 'Hide';
+        });
+
+        el.btnRules.addEventListener('click', () => el.rulesModal.classList.remove('hidden'));
+        el.btnCloseRules.addEventListener('click', () => el.rulesModal.classList.add('hidden'));
+        el.btnNewGame.addEventListener('click', initNewGame);
+
+        // Start game on load
+        window.addEventListener('load', initNewGame);
+    </script>
+</body>
+</html>
